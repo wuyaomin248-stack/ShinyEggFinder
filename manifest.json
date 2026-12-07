@@ -5,7 +5,7 @@
   "description": "Egg names, positions and distances with quality colors and compact labels",
   "author": "Local",
   "license": "AGPL-3.0-only",
-  "version": "0.2.3+local.clean-labels.1",
+  "version": "0.3.0+local.lean.1",
   "entry": "plugin.dll",
   "api": {
     "major": 1,
@@ -38,11 +38,13 @@
     },
     {
       "id": "cabbird.unity.overlay",
-      "minVersion": 1
+      "minVersion": 1,
+      "optional": true
     },
     {
       "id": "cabbird.unity.player",
-      "minVersion": 1
+      "minVersion": 1,
+      "optional": true
     },
     {
       "id": "cabbird.localization",
@@ -59,10 +61,6 @@
     {
       "id": "cabbird.scheduler",
       "minVersion": 1
-    },
-    {
-      "id": "cabbird.input",
-      "minVersion": 1
     }
   ],
   "capabilities": [
@@ -74,7 +72,6 @@
     "unity-player-snapshot",
     "configuration",
     "json",
-    "scheduler",
-    "input"
+    "scheduler"
   ]
 }
