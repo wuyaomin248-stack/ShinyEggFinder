@@ -1,0 +1,15 @@
+out/
+__pycache__/
+*.pyc
+*.exe
+*.dll
+*.log
+*.png
+*.jpg
+*.zip
+config/
+state/
+backups/
+.temp/*
+!.temp/check*.c
+!.temp/check*.py

@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 2,
+  "id": "local.shiny-egg-finder",
+  "name": "Shiny Egg Finder",
+  "description": "Egg names, positions and distances with quality colors and compact labels",
+  "author": "Local",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.3+local.clean-labels.1",
+  "entry": "plugin.dll",
+  "api": {
+    "major": 1,
+    "minMinor": 0,
+    "maxMinor": 0
+  },
+  "games": [
+    "ap"
+  ],
+  "builds": [
+    "ap-*"
+  ],
+  "loadPhase": "game-ready",
+  "services": [
+    {
+      "id": "cabbird.core",
+      "minVersion": 1
+    },
+    {
+      "id": "cabbird.ui",
+      "minVersion": 1
+    },
+    {
+      "id": "cabbird.window",
+      "minVersion": 1
+    },
+    {
+      "id": "cabbird.unity.il2cpp",
+      "minVersion": 1
+    },
+    {
+      "id": "cabbird.unity.overlay",
+      "minVersion": 1
+    },
+    {
+      "id": "cabbird.unity.player",
+      "minVersion": 1
+    },
+    {
+      "id": "cabbird.localization",
+      "minVersion": 1
+    },
+    {
+      "id": "cabbird.config",
+      "minVersion": 1
+    },
+    {
+      "id": "cabbird.json",
+      "minVersion": 1
+    },
+    {
+      "id": "cabbird.scheduler",
+      "minVersion": 1
+    },
+    {
+      "id": "cabbird.input",
+      "minVersion": 1
+    }
+  ],
+  "capabilities": [
+    "ui",
+    "ui-window",
+    "memory-read",
+    "unity-il2cpp",
+    "unity-overlay",
+    "unity-player-snapshot",
+    "configuration",
+    "json",
+    "scheduler",
+    "input"
+  ]
+}
