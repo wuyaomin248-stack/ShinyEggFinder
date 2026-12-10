@@ -5,7 +5,7 @@
   "description": "Egg names, positions and distances with quality colors and compact labels",
   "author": "Local",
   "license": "AGPL-3.0-only",
-  "version": "0.3.0+local.lean.1",
+  "version": "0.3.2+local.jp-adapt.1",
   "entry": "plugin.dll",
   "api": {
     "major": 1,

@@ -4,11 +4,12 @@
 #include <stdlib.h>
 #include <stddef.h>
 #include "scan_script.h"
-#define VERSION "0.3.0+local.lean.1"
+#define VERSION "0.3.2+local.jp-adapt.1"
 #define LIMIT 256
 #define PAGE 8
 #define SCAN_INTERVAL 5000
 #define SNAPSHOT_LIFETIME 10000
+#define MAX_TRANSIENT_RETRIES 20
 #define SETTINGS "finder-settings"
 #define OK(x) ((x).code==CABBIRD_STATUS_V1_OK)
 typedef CabbirdGenerationHandleV1 Handle;
@@ -37,7 +38,7 @@ typedef struct Context {
     Settings settings;uint64_t revision,saved;int queued;
     Model model,staging,render;double origin[3];int has_origin;
     ULONGLONG next_scan,next_map,next_step,next_request,next_player,cache_epoch;
-    int page,scanning,processed,total,paused,script_ready;
+    int page,scanning,processed,total,paused,retry_pending,retry_attempts,script_ready;
     char words[WORDS][256],reply[131072];
 } Context;
 static void log_message(Context *c,unsigned level,const char *s) {c->bridge.core->log(c->bridge.core->user,level,sv(s));}
@@ -83,8 +84,8 @@ static int parse(Context *c,const char *s,int only_map,int *scanning,int *done,i
     int good=integer(c,doc,"schema",2,2,&schema)&&integer(c,doc,"map",1,INT32_MAX,&m->map);
     if(good&&!only_map) {
         good=toggle(c,doc,"scanning",scanning);
-        if(good&&*scanning)good=integer(c,doc,"done",0,12288,done)&&integer(c,doc,"total",1,12288,total)&&*done<*total;
-        else if(good)good=integer(c,doc,"excluded",0,12288,&m->excluded)&&integer(c,doc,"considered",0,12288,&m->considered)&&
+        if(good&&*scanning)good=integer(c,doc,"done",0,16384,done)&&integer(c,doc,"total",1,16384,total)&&*done<*total;
+        else if(good)good=integer(c,doc,"excluded",0,16384,&m->excluded)&&integer(c,doc,"considered",0,16384,&m->considered)&&
             parse_rows(c,doc)&&m->excluded<=m->considered&&m->count==(size_t)(m->considered-m->excluded);
     }
     if(!good)string(c,doc,"error",m->error,sizeof(m->error));
@@ -122,11 +123,14 @@ static void clear_model(Context *c,const char *error) {
     if(error)snprintf(c->model.error,sizeof(c->model.error),"%s",error);
     ReleaseSRWLockExclusive(&c->lock);
 }
+static int transient_bridge_error(const char *error) {
+    return !strcmp(error,"LuaManager signature unavailable")||!strcmp(error,"game Lua runtime not ready");
+}
 static void CABBIRD_CALL update(void *raw,double dt) {
     (void)dt;Context *c=raw;if(!c->started)return;ULONGLONG now=GetTickCount64();
     Settings s;AcquireSRWLockShared(&c->lock);s=c->settings;ReleaseSRWLockShared(&c->lock);
     int requested=InterlockedCompareExchange(&c->requested,0,0)!=0;
-    int full=!c->scanning&&((requested&&now>=c->next_request)||(s.refresh&&!c->paused&&now>=c->next_scan));
+    int full=!c->scanning&&((requested&&now>=c->next_request)||(c->retry_pending&&!c->paused&&now>=c->next_scan)||(s.refresh&&!c->paused&&now>=c->next_scan));
     int step=c->scanning&&now>=c->next_step;
     int map_only=!full&&!c->scanning&&c->model.map&&now>=c->next_map;
     if(full||step||map_only) {
@@ -136,9 +140,20 @@ static void CABBIRD_CALL update(void *raw,double dt) {
         CabbirdStatusV1 st=c->runtime->with_runtime(c->runtime->user,inspect,c);
         if(!OK(st)||!parse(c,c->reply,map_only,&scanning,&done,&total)) {
             const char *error=c->staging.error[0]?c->staging.error:c->bridge.error[0]?c->bridge.error:"scanner unavailable or incompatible response";
-            log_message(c,2,error);clear_model(c,error);
-            AcquireSRWLockExclusive(&c->lock);c->scanning=0;c->paused=1;ReleaseSRWLockExclusive(&c->lock);
+            int retryable=transient_bridge_error(error);
+            int can_retry=retryable&&c->retry_attempts<MAX_TRANSIENT_RETRIES;
+            if(retryable&&!can_retry)error="LuaManager readiness retry limit reached; click Scan once to retry";
+            if(!can_retry||!c->retry_pending)log_message(c,2,error);
+            clear_model(c,error);
+            if(can_retry) {
+                unsigned shift=(unsigned)(c->retry_attempts<5?c->retry_attempts:5);
+                ++c->retry_attempts;c->retry_pending=1;c->next_scan=now+(1000ULL<<shift);
+            } else {
+                c->retry_attempts=0;c->retry_pending=0;
+            }
+            AcquireSRWLockExclusive(&c->lock);c->scanning=0;c->paused=!can_retry;ReleaseSRWLockExclusive(&c->lock);
         }else if(!map_only) {
+            c->retry_attempts=0;c->retry_pending=0;
             AcquireSRWLockExclusive(&c->lock);c->scanning=scanning;c->processed=done;c->total=total;c->paused=0;c->model.error[0]=0;
             if(c->model.map!=c->staging.map){c->model.map=0;c->model.count=0;}
             if(!scanning){c->staging.sampled=now;c->model=c->staging;}

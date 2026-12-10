@@ -89,12 +89,12 @@ if type(cache)~="table" or cache.epoch~=cache_epoch then
                 local dynamic=map:GetDynamicObjects()
                 local static=map:GetObjectsIdByType(mapid,CS.Lens.Gameplay.Modules.Azur.EWorldObjectType.KiboEgg)
                 assert(dynamic and dynamic.Count<=8192,"dynamic world object capacity exceeded")
-                assert(static and static.Count<=4096,"static world object capacity exceeded")
+                assert(static and static.Count<=8192,"static world object capacity exceeded")
                 local queue,seen={},{}
                 for _,source in ipairs({{dynamic,true},{static,false}}) do
                     for i=0,source[1].Count-1 do
                         local id=num(source[1][i]);assert(id>0 and id<=2147483647 and id%1==0,"invalid world identity")
-                        if not seen[id] then queue[#queue+1]={id,source[2]};seen[id]=true end
+                        if not seen[id] then assert(#queue<16384,"world object scan capacity exceeded");queue[#queue+1]={id,source[2]};seen[id]=true end
                     end
                 end
                 cache.pending={map=mapid,queue=queue,done=0,rows={array=true},excluded=0,considered=0,spawners={}}

@@ -110,6 +110,21 @@ local spawn=T.TDWorldSpawnerTable.GetData;T.TDWorldSpawnerTable.GetData=function
             steps += 1
         assert steps == 8 and lua.globals().reads == 1006 and lua.globals().spawners == 4
         assert {r['id'] for r in result['rows']} == {201, 202, 203, 205}
+        # Large static lists exceed the former 4096 bound; batching remains capped.
+        lua = env('''
+static_ids={};for i=10000,14999 do static_ids[#static_ids+1]=i;S[5]={id=5,resourceId=101,ObjectType=33,name=lang('not an egg')} end
+T.TDWorldmapTable={GetData=function(id,mapid)return{id=id,cityId=mapid,spawnerId=5,Position={x=1,y=2,z=3}}end}
+function map:GetObjectsIdByType(mapid,kind)assert(mapid==100 and kind==31);return list(static_ids)end
+''')
+        result=run(lua)
+        assert result.get('scanning') and result['done']==128 and result['total']==5006,result
+        steps=1
+        while result.get('scanning'):
+            previous=result['done'];result=run(lua,'step');steps+=1
+            assert 'error' not in result,result
+            if result.get('scanning'):assert 0<result['done']-previous<=128
+        assert steps==40 and {r['id'] for r in result['rows']}=={201,202,203,205},result
+        assert 'error' in run(env('map.GetObjectsIdByType=function()return{Count=8193}end'))
         # A new scan starts cleanly; map loss discards the incomplete result.
         assert run(lua)['scanning']
         lua.execute('map.IsScenePrepared=false')

@@ -41,7 +41,7 @@ def main():
     assert set(re.findall(r'\{[0-7]\}',messages['result.summary']))=={'{0}','{1}','{2}'}
     assert not re.search(r'[\u4e00-\u9fff]',source)
     manifest=json.loads((ROOT/'manifest.json').read_text(encoding='utf-8'))
-    assert manifest['id']=='local.shiny-egg-finder' and manifest['version']=='0.3.0+local.lean.1'
+    assert manifest['id']=='local.shiny-egg-finder' and manifest['version']=='0.3.2+local.jp-adapt.1'
     with pefile.PE(str(out/'plugin.dll')) as pe:
         assert pe.FILE_HEADER.Machine==0x8664
         assert pe.OPTIONAL_HEADER.AddressOfEntryPoint==0

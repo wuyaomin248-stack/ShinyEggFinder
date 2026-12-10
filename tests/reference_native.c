@@ -5,12 +5,12 @@ static Context *ctx;
 static CabbirdTaskCallbackV1 pending;
 static void *pending_user;
 static unsigned writes,cancels,releases,runtime_calls,draws,lines,ui_rows;
-static int successful_runtime,last_mode;
+static int successful_runtime,last_mode,transient_runtime_error;
 static int edit_during_write,window_open=1,overlay_failure,with_optional,bad_player;
 static char last_doc[256];
 static CabbirdStatusV1 CABBIRD_CALL release_(void *u,Handle h){(void)u;assert(h.id);++releases;return status(0,NULL);}
 static void CABBIRD_CALL log_(void *u,uint32_t level,CabbirdStringViewV1 s){(void)u;(void)level;assert(s.size);}
-static CabbirdStatusV1 CABBIRD_CALL runtime_(void *u,CabbirdIl2CppCallbackV1 fn,void *p){(void)u;(void)fn;++runtime_calls;last_mode=((Context*)p)->reply[0];if(successful_runtime){strcpy(((Context*)p)->reply,"response");return status(0,NULL);}return status(2,"not ready");}
+static CabbirdStatusV1 CABBIRD_CALL runtime_(void *u,CabbirdIl2CppCallbackV1 fn,void *p){(void)u;(void)fn;++runtime_calls;Context *c=p;last_mode=c->reply[0];if(successful_runtime){strcpy(c->reply,"response");return status(0,NULL);}if(transient_runtime_error)snprintf(c->bridge.error,sizeof(c->bridge.error),"LuaManager signature unavailable");return status(2,"not ready");}
 static CabbirdStatusV1 CABBIRD_CALL player_(void *u,CabbirdUnityPlayerSnapshotV1 *p){(void)u;p->flags=CABBIRD_UNITY_PLAYER_V1_VALID;p->position[0]=bad_player?NAN:0;return status(0,NULL);}
 static CabbirdStatusV1 CABBIRD_CALL write_(void *u,CabbirdStringViewV1 id,uint32_t v,CabbirdByteSpanV1 doc){
     (void)u;assert(id.size==strlen(SETTINGS)&&v==1&&doc.size<sizeof(last_doc));
@@ -131,6 +131,18 @@ int main(int argc,char **argv){
     InterlockedExchange(&ctx->requested,1);update(ctx,0);assert(runtime_calls==1);ctx->next_request=0;update(ctx,0);assert(runtime_calls==2);
     puts("PASS production scheduling: manual debounce, failed scan pauses auto retry and explicit retry works");
     test_parser(ctx);
+     transient_runtime_error=1;ctx->settings.refresh=0;ctx->paused=0;ctx->retry_pending=0;ctx->retry_attempts=0;ctx->next_request=0;ctx->next_scan=GetTickCount64()+10000;InterlockedExchange(&ctx->requested,1);unsigned retry_calls=runtime_calls;update(ctx,0);
+     assert(runtime_calls==retry_calls+1&&ctx->retry_pending&&!ctx->paused&&ctx->retry_attempts==1);
+     assert(ctx->next_scan>=GetTickCount64()+900);
+     InterlockedExchange(&ctx->requested,0);ctx->next_scan=0;update(ctx,0);
+     assert(runtime_calls==retry_calls+2&&ctx->retry_pending&&ctx->retry_attempts==2&&ctx->next_scan>=GetTickCount64()+1900);
+     retry_calls=runtime_calls;update(ctx,0);assert(runtime_calls==retry_calls);
+     transient_runtime_error=1;ctx->retry_pending=0;ctx->retry_attempts=0;
+     for(int attempt=0;attempt<21;attempt++){ctx->next_scan=0;ctx->next_request=0;InterlockedExchange(&ctx->requested,1);update(ctx,0);}
+     assert(!ctx->retry_pending&&ctx->paused&&ctx->retry_attempts==0);
+     transient_runtime_error=0;successful_runtime=1;ctx->next_scan=0;ctx->next_request=0;InterlockedExchange(&ctx->requested,1);update(ctx,0);
+     assert(!ctx->retry_pending&&!ctx->paused&&!ctx->retry_attempts&&ctx->model.count==1);
+     puts("PASS production scheduling: transient JP Lua readiness retries with backoff, caps retries and supports manual recovery");
     successful_runtime=1;json_scanning=1;ctx->next_request=0;InterlockedExchange(&ctx->requested,1);update(ctx,0);
     assert(ctx->scanning&&ctx->processed==128&&last_mode=='S'&&!ctx->requested&&!ctx->paused);
     unsigned calls=runtime_calls;ctx->next_step=GetTickCount64()+5000;update(ctx,0);assert(runtime_calls==calls);
