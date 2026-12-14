@@ -13,7 +13,7 @@ OUT = ROOT / 'out'
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--sdk', type=Path, default=ROOT.parent / 'Cabbird-1.2.1/include')
+    p.add_argument('--sdk', type=Path, default=ROOT.parent / 'Cabbird-1.5.1/include')
     p.add_argument('--dll', type=Path, help='Also exercise the installed DLL lifecycle')
     args = p.parse_args()
     if not (args.sdk / 'cabbird/sdk/cabbird_sdk.h').is_file():

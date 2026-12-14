@@ -6,7 +6,7 @@
 
 ## 使用
 
-1. 安装 [Cabbird v1.2.1](https://github.com/CabbirdAP/Cabbird/releases/tag/v1.2.1)，下载本仓库 Release 中的 **Windows x64 安装包**。
+1. 安装 [Cabbird v1.5.1](https://github.com/CabbirdAP/Cabbird/releases/tag/v1.5.1)，下载本仓库 Release 中的 **Windows x64 安装包**。
 2. 退出游戏，将压缩包内 `ShinyEggFinder` 文件夹覆盖到 `Cabbird/plugins/`。
 3. 启动游戏，启用 **奇波蛋标记**，进入大世界后点击 **扫描一次**。
 

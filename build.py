@@ -13,7 +13,7 @@ ROOT=Path(__file__).resolve().parent
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--sdk',type=Path,default=ROOT.parent/'Cabbird-1.2.1/include')
+    p.add_argument('--sdk',type=Path,default=ROOT.parent/'Cabbird-1.5.1/include')
     a=p.parse_args()
     if not (a.sdk/'cabbird/sdk/cabbird_sdk.h').is_file():
         a.sdk=ROOT/'sdk/include'
